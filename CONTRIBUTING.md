@@ -36,6 +36,14 @@ flutter run -d linux        # Linux 桌面需要系统 libmpv（见上方依赖�
 
 常用平台：`-d linux`、`-d windows`、`-d macos`；Android/iOS 需连接设备或模拟器。
 
+Web 开发预览（仅本地，不需要 Chrome；详见 [`docs/dev-preview.md`](docs/dev-preview.md)）：
+
+```bash
+flutter run -d web-server --web-port 8080 --web-hostname 127.0.0.1 \
+  --no-web-resources-cdn -t lib/dev/preview/main.dart
+# 打开 http://127.0.0.1:8080/preview.html
+```
+
 ## 📦 App 标识
 
 | 目标 | 标识 |
@@ -212,6 +220,7 @@ lib/
 | [`docs/local-library.md`](docs/local-library.md) | 本地曲库：扫描、元数据、drift schema、离线缓存 |
 | [`docs/packaging.md`](docs/packaging.md) | 桌面安装包（deb / rpm / AppImage / setup.exe）构建 |
 | [`docs/widget-tree.md`](docs/widget-tree.md) | 轻量级 Widget 树总览 |
+| [`docs/dev-preview.md`](docs/dev-preview.md) | 本地 Web 开发预览：运行、视口壳、widget 定位、种子数据与限制 |
 | [`docs/known-issues.md`](docs/known-issues.md) | 缓存相关已知延期项及其触发条件 |
 
 设计稿与实施计划（spec / plan）不随仓库分发：已落地的里程碑记录保留在 git 历史中，
