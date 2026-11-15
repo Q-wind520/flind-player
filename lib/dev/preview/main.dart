@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,9 +26,13 @@ import 'package:flind_player/dev/preview/preview_app.dart';
 import 'package:flind_player/dev/preview/preview_database.dart';
 import 'package:flind_player/dev/preview/preview_fixtures.dart';
 import 'package:flind_player/dev/preview/preview_overrides.dart';
+import 'package:flind_player/dev/preview/preview_panel.dart';
 import 'package:flind_player/dev/preview/preview_playback_controller.dart';
 import 'package:flind_player/dev/preview/preview_seed.dart';
 import 'package:flind_player/dev/preview/preview_sources.dart';
+
+@JS('location.reload')
+external void _reloadPage();
 
 /// The dev-only web preview entrypoint.
 ///
@@ -125,6 +130,13 @@ class _PreviewBootstrapState extends State<PreviewBootstrap> {
     super.dispose();
   }
 
+  Future<void> _reset() async {
+    final database = _database;
+    if (database == null) return;
+    await resetPreviewDatabase(database);
+    _reloadPage();
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = _error;
@@ -146,7 +158,9 @@ class _PreviewBootstrapState extends State<PreviewBootstrap> {
 
     return UncontrolledProviderScope(
       container: container,
-      child: const PreviewApp(),
+      child: PreviewApp(
+        overlay: PreviewPanel(onReset: _reset),
+      ),
     );
   }
 }
