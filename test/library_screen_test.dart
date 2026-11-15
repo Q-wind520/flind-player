@@ -18,6 +18,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -43,6 +44,7 @@ import 'package:flind_player/features/library/library_view_provider.dart';
 import 'package:flind_player/features/library/widgets/cache_action_button.dart';
 import 'package:flind_player/features/library/widgets/track_actions_button.dart';
 import 'package:flind_player/shared/empty_state.dart';
+import 'package:flind_player/shared/platform_support.dart';
 
 import 'support/l10n.dart';
 
@@ -161,6 +163,7 @@ Widget _app({
   Future<void> Function(Track track)? deleteTrack,
   Future<List<CachedAudio>> Function(Ref ref)? offlineEntries,
   Size mediaSize = const Size(400, 800),
+  List<Override> extraOverrides = const <Override>[],
 }) {
   final favRepo = _InMemoryFavoritesRepository();
   for (final track in favourites) {
@@ -194,6 +197,7 @@ Widget _app({
         (ref) async => offlineEntries?.call(ref) ?? const <CachedAudio>[],
       ),
       offlineCacheUsageProvider.overrideWith((ref) async => 0),
+      ...extraOverrides,
     ],
     child: localizedApp(
       MediaQuery(
@@ -299,6 +303,29 @@ void main() {
       expect(find.text('B 站收藏夹'), findsOneWidget);
       expect(find.text('本地曲库'), findsNothing);
       expect(find.text('添加文件夹'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('the preview flag can reveal the unified library on iOS', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    try {
+      await tester.pumpWidget(
+        _app(
+          tracks: [_track('Alpha')],
+          extraOverrides: [
+            supportsUnifiedLibraryProvider.overrideWithValue(true),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('iOS 暂不支持本地曲库'), findsNothing);
+      expect(find.text('Alpha'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

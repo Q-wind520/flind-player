@@ -13,15 +13,21 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'dart:io';
+
 import 'package:flutter_riverpod/misc.dart';
 
 import 'package:flind_player/core/sources/online_source.dart';
+import 'package:flind_player/data/cache/audio_cache_store.dart';
 import 'package:flind_player/data/database/app_database.dart';
+import 'package:flind_player/data/providers/cache_providers.dart';
 import 'package:flind_player/data/providers/database_providers.dart';
 import 'package:flind_player/data/providers/online_source_providers.dart';
 import 'package:flind_player/data/providers/playback_providers.dart';
+import 'package:flind_player/data/providers/settings_repository_provider.dart';
 import 'package:flind_player/dev/preview/preview_playback_controller.dart';
 import 'package:flind_player/dev/preview/preview_sources.dart';
+import 'package:flind_player/shared/platform_support.dart';
 
 /// The production providers the browser cannot run, replaced for the preview.
 ///
@@ -36,6 +42,17 @@ List<Override> buildPreviewOverrides({
 }) {
   return <Override>[
     appDatabaseProvider.overrideWithValue(database),
+    // A non-lazy store with a virtual base: the browser has no writable app
+    // support directory. DB-only reads (lookup/entries/totalBytes), the Me
+    // cache path and delete actions then work; file deletes are best-effort
+    // and are already caught by the store.
+    audioCacheStoreProvider.overrideWith((ref) {
+      return AudioCacheStore(
+        database: database,
+        baseDir: Directory('/preview/cache'),
+        settings: ref.watch(settingsRepositoryProvider),
+      );
+    }),
     playbackControllerProvider.overrideWith((ref) {
       ref.onDispose(playback.dispose);
       return playback;
@@ -44,5 +61,6 @@ List<Override> buildPreviewOverrides({
       for (final source in sources)
         SourceDescriptor(id: source.id, source: source),
     ]),
+    supportsUnifiedLibraryProvider.overrideWithValue(true),
   ];
 }

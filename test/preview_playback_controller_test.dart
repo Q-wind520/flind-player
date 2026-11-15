@@ -13,10 +13,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flind_player/core/models/playback_queue.dart';
+import 'package:flind_player/core/models/playback_state.dart';
 import 'package:flind_player/core/models/repeat_mode.dart';
 import 'package:flind_player/core/models/track.dart';
 import 'package:flind_player/core/sources/source_track_id.dart';
@@ -238,6 +241,25 @@ void main() {
       async.flushMicrotasks();
       expect(controller.currentState.volume, 0.01);
       expect(controller.currentState.speed, 0.5);
+
+      controller.dispose();
+    });
+  });
+
+  test('a listener that subscribes late still sees the loaded queue', () {
+    fakeAsync((async) {
+      final controller = PreviewPlaybackController();
+      final first = track(0, const Duration(seconds: 10));
+
+      controller.playQueue(queueOf([first]), autoPlay: false);
+      async.flushMicrotasks();
+
+      PlaybackState? received;
+      unawaited(controller.state.first.then((state) => received = state));
+      async.flushMicrotasks();
+
+      expect(received?.currentTrack, first);
+      expect(received?.isPlaying, isFalse);
 
       controller.dispose();
     });

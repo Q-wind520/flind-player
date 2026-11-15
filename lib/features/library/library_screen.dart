@@ -448,7 +448,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       return _buildFavouritesBody(currentUri, isPlaying);
     }
 
-    if (!supportsLocalLibrary) {
+    if (!ref.watch(supportsUnifiedLibraryProvider)) {
       return const _UnsupportedLibraryNotice();
     }
 

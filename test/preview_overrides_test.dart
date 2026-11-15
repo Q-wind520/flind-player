@@ -13,21 +13,26 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flind_player/data/database/app_database.dart';
+import 'package:flind_player/data/providers/cache_providers.dart';
 import 'package:flind_player/data/providers/database_providers.dart';
 import 'package:flind_player/data/providers/online_source_providers.dart';
 import 'package:flind_player/data/providers/playback_providers.dart';
+import 'package:flind_player/shared/platform_support.dart';
 import 'package:flind_player/dev/preview/preview_fixtures.dart';
 import 'package:flind_player/dev/preview/preview_overrides.dart';
 import 'package:flind_player/dev/preview/preview_playback_controller.dart';
 import 'package:flind_player/dev/preview/preview_sources.dart';
 
 void main() {
-  test('overrides the database, playback controller and online sources', () {
+  test('overrides the database, playback controller and online sources', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
 
@@ -54,6 +59,28 @@ void main() {
       container.read(onlineSourcesProvider).map((source) => source.id),
       <String>['bilibili', 'netease'],
     );
+    expect(container.read(supportsUnifiedLibraryProvider), isTrue);
+
+    final cache = container.read(audioCacheStoreProvider);
+    expect(await cache.cacheDirectoryPath(), '/preview/cache');
+    await db
+        .into(db.audioCache)
+        .insert(
+          AudioCacheCompanion.insert(
+            source: 'netease',
+            sourceTrackId: '1000',
+            trackUri: const drift.Value<String>('netease:1000'),
+            filePath: '/preview/cache/netease/abc.mp3',
+            bytes: 100,
+            qualityId: '320000',
+            cachedAt: 1,
+            lastAccessedAt: 1,
+          ),
+        );
+    final entry = await cache.lookup('netease', '1000');
+    expect(entry, isNotNull);
+    await cache.remove(entry!.id);
+    expect(await cache.lookup('netease', '1000'), isNull);
 
     container.dispose();
     expect(playback.isDisposed, isTrue);

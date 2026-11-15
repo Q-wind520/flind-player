@@ -14,6 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Whether this platform offers the local music library (scan roots, folder
 /// add / rescan, file import).
@@ -24,3 +25,12 @@ import 'package:flutter/foundation.dart';
 /// `debugDefaultTargetPlatformOverride`.
 bool get supportsLocalLibrary =>
     !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS;
+
+/// Whether the unified “全部” library page may render.
+///
+/// Defaults to [supportsLocalLibrary]. The dev web preview overrides it to
+/// `true` so the seeded mixed library is visible in the browser, while the
+/// local-file actions in Me / the source cards stay hidden there.
+final supportsUnifiedLibraryProvider = Provider<bool>(
+  (ref) => supportsLocalLibrary,
+);

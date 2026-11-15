@@ -58,7 +58,14 @@ class PreviewPlaybackController implements PlaybackController {
   bool _disposed = false;
 
   @override
-  Stream<PlaybackState> get state => _states.stream;
+  Stream<PlaybackState> get state async* {
+    // Replay the current state to late subscribers. The production controller
+    // is driven by user actions after the UI listens; the preview preloads its
+    // queue before the first frame, so a plain broadcast stream would leave the
+    // mini player empty until the next transport call.
+    yield _state;
+    yield* _states.stream;
+  }
 
   @override
   PlaybackState get currentState => _state;
