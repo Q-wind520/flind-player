@@ -13,88 +13,184 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import 'package:drift/wasm.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flind_player/core/models/playback_queue.dart';
 import 'package:flind_player/data/database/app_database.dart';
+import 'package:flind_player/data/providers/persistence_providers.dart';
+import 'package:flind_player/dev/preview/preview_app.dart';
 import 'package:flind_player/dev/preview/preview_database.dart';
+import 'package:flind_player/dev/preview/preview_fixtures.dart';
+import 'package:flind_player/dev/preview/preview_overrides.dart';
+import 'package:flind_player/dev/preview/preview_playback_controller.dart';
+import 'package:flind_player/dev/preview/preview_seed.dart';
+import 'package:flind_player/dev/preview/preview_sources.dart';
 
-/// Throwaway entrypoint that proves drift's wasm build can open the production
-/// schema (including its FTS5 index) in Firefox. Replaced by the real preview
-/// app once the spike is green.
+/// The dev-only web preview entrypoint.
+///
+/// Run with:
+/// `flutter run -d web-server --web-port 8080 --no-web-resources-cdn \
+///  -t lib/dev/preview/main.dart`
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SpikeApp());
+  runApp(const PreviewBootstrap());
 }
 
-/// Renders before the database is touched, so a hanging worker shows as
-/// "running" instead of a blank white page.
-class SpikeApp extends StatelessWidget {
-  const SpikeApp({super.key});
+class PreviewBootstrap extends StatefulWidget {
+  const PreviewBootstrap({super.key});
+
+  @override
+  State<PreviewBootstrap> createState() => _PreviewBootstrapState();
+}
+
+class _PreviewBootstrapState extends State<PreviewBootstrap> {
+  AppDatabase? _database;
+  ProviderContainer? _container;
+  Object? _error;
+  StackTrace? _stackTrace;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_boot());
+  }
+
+  Future<void> _boot() async {
+    AppDatabase? database;
+    try {
+      database = openPreviewDatabase();
+      await seedPreviewData(database);
+
+      final playback = PreviewPlaybackController();
+      final sources = <PreviewMusicSource>[
+        PreviewMusicSource(
+          id: 'bilibili',
+          tracks: PreviewFixtures.tracks,
+          lrcByUri: <String, String>{
+            PreviewFixtures.tracks.first.uri: PreviewFixtures.lyricsLrc,
+          },
+        ),
+        PreviewMusicSource(id: 'netease', tracks: PreviewFixtures.tracks),
+      ];
+
+      final container = ProviderContainer(
+        overrides: buildPreviewOverrides(
+          database: database,
+          playback: playback,
+          sources: sources,
+        ),
+      );
+      container.read(playbackStatsTrackerProvider).start();
+
+      final queueTracks = PreviewFixtures.tracks
+          .take(12)
+          .toList(growable: false);
+      await playback.playQueue(
+        PlaybackQueue(
+          tracks: queueTracks,
+          currentIndex: 0,
+          originalOrder: List<int>.generate(queueTracks.length, (i) => i),
+        ),
+        autoPlay: false,
+      );
+
+      if (!mounted) {
+        container.dispose();
+        await database.close();
+        return;
+      }
+      setState(() {
+        _database = database;
+        _container = container;
+      });
+    } catch (error, stackTrace) {
+      if (database != null) {
+        await database.close();
+      }
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _stackTrace = stackTrace;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _container?.dispose();
+    _database?.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _error;
+    if (error != null) {
+      return _PreviewMessage(
+        title: 'Preview failed to start',
+        message: '$error\n\n${_stackTrace ?? ''}',
+      );
+    }
+
+    final container = _container;
+    if (container == null) {
+      return const _PreviewMessage(
+        title: 'Starting preview…',
+        message: 'Opening the seeded preview database.',
+        loading: true,
+      );
+    }
+
+    return UncontrolledProviderScope(
+      container: container,
+      child: const PreviewApp(),
+    );
+  }
+}
+
+class _PreviewMessage extends StatelessWidget {
+  const _PreviewMessage({
+    required this.title,
+    required this.message,
+    this.loading = false,
+  });
+
+  final String title;
+  final String message;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       home: Scaffold(
         body: SafeArea(
-          child: FutureBuilder<String>(
-            future: _runSpike(),
-            builder: (context, snapshot) {
-              final text = switch (snapshot) {
-                AsyncSnapshot(hasError: true) =>
-                  'spike failed: ${snapshot.error}\n${snapshot.stackTrace}',
-                AsyncSnapshot(hasData: true) => snapshot.data!,
-                _ => 'running…',
-              };
-              return Padding(
-                padding: const EdgeInsets.all(24),
-                child: SelectableText(text),
-              );
-            },
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (loading) ...[
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 24),
+                  ],
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(message, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-Future<String> _runSpike() async {
-  final db = openPreviewDatabase();
-  try {
-    return await _probe(db).timeout(const Duration(seconds: 25));
-  } finally {
-    await db.close();
-  }
-}
-
-Future<String> _probe(AppDatabase db) async {
-  await db.customSelect('SELECT 1').get();
-
-  final now = DateTime.now().millisecondsSinceEpoch;
-  await db
-      .into(db.tracks)
-      .insert(
-        TracksCompanion.insert(
-          source: 'bilibili',
-          sourceTrackId: 'BV1spike:1',
-          uri: 'bilibili:BV1spike:1',
-          title: 'Spike Track',
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-
-  final rows = await db
-      .customSelect("SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH 'spike'")
-      .get();
-
-  final probe = await WasmDatabase.probe(
-    databaseName: previewDatabaseName,
-    sqlite3Uri: previewSqlite3WasmUri,
-    driftWorkerUri: previewDriftWorkerUri,
-  );
-
-  return 'spike: ${rows.length} row\n'
-      'storages: ${probe.availableStorages}\n'
-      'missing: ${probe.missingFeatures}';
 }

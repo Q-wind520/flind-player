@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import 'package:drift/wasm.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import 'package:flind_player/data/database/app_database.dart';
@@ -43,4 +44,22 @@ AppDatabase openPreviewDatabase() {
       ),
     ),
   );
+}
+
+/// Deletes the persisted preview database and every storage copy drift found.
+///
+/// The caller must close [database] first; otherwise a worker may still hold
+/// the file/IndexedDB handle. The dev panel reloads the page right after this
+/// so the next boot seeds a fresh database.
+Future<void> resetPreviewDatabase(AppDatabase database) async {
+  await database.close();
+
+  final probe = await WasmDatabase.probe(
+    databaseName: previewDatabaseName,
+    sqlite3Uri: previewSqlite3WasmUri,
+    driftWorkerUri: previewDriftWorkerUri,
+  );
+  for (final existing in probe.existingDatabases) {
+    await probe.deleteDatabase(existing);
+  }
 }
