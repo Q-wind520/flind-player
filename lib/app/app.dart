@@ -51,6 +51,32 @@ class FlindApp extends ConsumerWidget {
       unawaited(ref.read(authControllerProvider.notifier).validateStale());
     });
 
+    return const FlindAppShell(
+      home: StartupPermissionScope(child: HomeShell()),
+    );
+  }
+}
+
+/// The application's [MaterialApp] shell.
+///
+/// Split out of [FlindApp] so the dev web preview can boot the real screens
+/// with preview-only startup behavior (no cover prefetch, no auth validation)
+/// and an extra overlay for its inspector panel.
+class FlindAppShell extends ConsumerWidget {
+  const FlindAppShell({
+    super.key,
+    required this.home,
+    this.overlayBuilder,
+  });
+
+  /// The first route, typically the app shell or a preview wrapper.
+  final Widget home;
+
+  /// Wraps the themed app content, e.g. to mount a dev-only overlay.
+  final Widget Function(BuildContext context, Widget child)? overlayBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final language = ref.watch(appLanguageProvider).value ?? AppLanguage.system;
     final themeMode =
         ref.watch(appThemeModeProvider).value ?? AppThemeMode.system;
@@ -72,11 +98,14 @@ class FlindApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       // Transparent system bars whose icons follow the theme, so the top
       // SafeArea inset stays flush with the app surface on Android.
-      builder: (context, child) =>
-          AppSystemUiOverlay(child: child ?? const SizedBox.shrink()),
-      // Requests the audio-library permission on the first frame so the dialog
-      // appears right after install/open (see [StartupPermissionScope]).
-      home: const StartupPermissionScope(child: HomeShell()),
+      builder: (context, child) {
+        final content = AppSystemUiOverlay(
+          child: child ?? const SizedBox.shrink(),
+        );
+        final overlay = overlayBuilder;
+        return overlay == null ? content : overlay(context, content);
+      },
+      home: home,
     );
   }
 }
