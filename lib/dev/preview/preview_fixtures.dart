@@ -149,6 +149,8 @@ abstract final class PreviewFixtures {
 
   static String _coverUrl(int index) {
     final number = ((index - 1) % 6 + 1).toString().padLeft(2, '0');
-    return '/preview/covers/$number.jpg';
+    // Absolute so the preview's cover widgets take the network branch on web;
+    // `Uri.base` is the dev server origin at runtime.
+    return Uri.base.resolve('preview/covers/$number.jpg').toString();
   }
 }

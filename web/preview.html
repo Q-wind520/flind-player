@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Flind Player — dev preview</title>
+    <link rel="stylesheet" href="preview/preview.css">
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="brand">
+        Flind Player
+        <span>dev preview</span>
+      </div>
+
+      <div class="group presets" id="presets" aria-label="Viewport presets">
+        <button type="button" data-w="360" data-h="800">360×800</button>
+        <button type="button" data-w="390" data-h="844">390×844</button>
+        <button type="button" data-w="768" data-h="1024">768×1024</button>
+        <button type="button" data-w="1024" data-h="768">1024×768</button>
+        <button type="button" data-w="1280" data-h="800">1280×800</button>
+        <button type="button" data-w="1440" data-h="900">1440×900</button>
+        <button type="button" data-w="1920" data-h="1080">1920×1080</button>
+      </div>
+
+      <div class="group custom">
+        <label>W <input id="custom-w" type="number" min="240" max="3840" value="1280"></label>
+        <label>H <input id="custom-h" type="number" min="240" max="2160" value="800"></label>
+        <button type="button" id="apply">Apply</button>
+      </div>
+
+      <div class="group actions">
+        <label class="check"><input id="fit" type="checkbox" checked> Fit</label>
+        <button type="button" id="reload">Reload app</button>
+        <span id="size-label" aria-live="polite"></span>
+      </div>
+    </header>
+
+    <main id="stage">
+      <div id="frame-wrap">
+        <iframe
+          id="frame"
+          src="/"
+          title="Flind Player preview"
+          allow="clipboard-write; autoplay"
+        ></iframe>
+      </div>
+    </main>
+
+    <script src="preview/preview.js"></script>
+  </body>
+</html>

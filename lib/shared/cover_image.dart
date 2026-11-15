@@ -16,6 +16,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -175,7 +176,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
           height: _edge,
           fit: BoxFit.cover,
           cacheWidth: cacheWidth,
-          headers: coverHeadersFor(Uri.parse(url)),
+          // Browsers reject a custom User-Agent; the web product is deferred,
+          // but the dev preview must not spam the console with header errors.
+          headers: kIsWeb ? null : coverHeadersFor(Uri.parse(url)),
           errorBuilder: _networkErrorBuilder,
         ),
       );
