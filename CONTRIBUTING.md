@@ -1,5 +1,7 @@
 # 贡献指南 / Contributing
 
+> **📦 项目状态：已封存（2026-12-19）** — Flind Player 已停止开发，本文档仅作历史参考，不再维护。最后正式版本为 v1.4.0。
+
 > 面向开发者。用户下载与使用请看 [README](README.md)。
 
 感谢参与 Flind Player。本文档汇总开发环境、构建、发布、测试、代码结构与文档索引。提交前请确保 `flutter analyze` 零问题、`flutter test` 全绿。
