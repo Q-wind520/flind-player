@@ -60,8 +60,14 @@ app.*.map.json
 
 # Local agent tooling (OpenCode skills, plugins and config are per-machine and
 # must never be published with the app).
+.openchamber/
 .opencode/
 /opencode.json
+
+# WorkBuddy evaluation artifacts (report, screenshots, memory) and the local
+# trash its file tooling creates; per-machine, never published.
+.workbuddy/
+/.Trash-*/
 
 # Superpowers brainstorm mockups / session state / local design specs & plans
 .superpowers/
